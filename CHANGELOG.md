@@ -2,6 +2,27 @@
 
 All notable changes to the LinkTrail Android SDK (`io.linktrail:sdk`).
 
+## [0.3.0] - 2026-12-25
+
+### Added
+- **`lktr.cc` is a built-in link domain, next to `linktrail.io`.** `handleDeepLink` claims `lktr.cc`
+  links with nothing to configure; `linktrail.io` links and `linkDomains` work as before. Your app
+  must also list its host (`<label>.lktr.cc`) in its App Links intent filter. On 0.1.0 and 0.2.0, add
+  `lktr.cc` to `linkDomains`, or upgrade. On 0.0.x, upgrade, and do not add `lktr.cc` alone.
+- **`LinkTrailOptions(autoTrackAppOpen = true)` reports app opens for retention** (off by default):
+  the cold start and each return to the foreground, at most once per 15 minutes, only with tracking
+  consent. With the option off nothing changes.
+- **`LinkTrailEvents`: recommended event names** for `trackEvent`, such as `SIGN_UP` and `PURCHASE`.
+  Any other name still works.
+
+### Fixed
+- **An `onAttribution` handler that throws no longer skips SDK work.** The deferred link is still
+  routed and queued events are still sent; the exception goes to `onError` (or is thrown by
+  `trackInstallAsync`) once.
+- **Links with an unsafe slug are no longer claimed**: one that is only whitespace or holds a control
+  character after decoding.
+- **Malformed response fields no longer make up values.** They are `null` instead.
+
 ## [0.2.0] - 2026-11-12
 
 ### Added

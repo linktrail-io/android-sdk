@@ -4,7 +4,7 @@ Mobile **attribution** and **deferred deep linking** for Android. Distributed as
 package `io.linktrail`, entry point `LinkTrail`. The counterpart of the
 [LinkTrail iOS SDK](https://github.com/linktrail-io/ios-sdk).
 
-- **Artifact:** `io.linktrail:sdk:0.2.0` (Maven Central) · **Min SDK:** 26
+- **Artifact:** `io.linktrail:sdk:0.3.0` (Maven Central) · **Min SDK:** 26
 
 ## Install
 
@@ -14,7 +14,7 @@ dependency:
 ```kotlin
 // app/build.gradle.kts
 dependencies {
-    implementation("io.linktrail:sdk:0.2.0")
+    implementation("io.linktrail:sdk:0.3.0")
 }
 ```
 
@@ -128,8 +128,9 @@ Android Auto Backup and device-to-device transfer never copy that folder, so:
 ## More
 
 ```kotlin
-// Custom post-install events:
-LinkTrail.shared?.trackEvent("purchase", value = 59.99, currency = "USD")
+// Custom post-install events. LinkTrailEvents has the recommended names (any name still works):
+LinkTrail.shared?.trackEvent(LinkTrailEvents.SIGN_UP)
+LinkTrail.shared?.trackEvent(LinkTrailEvents.PURCHASE, value = 59.99, currency = "USD")
 
 // Cached results:
 val attribution = LinkTrail.shared?.lastAttribution
@@ -139,9 +140,26 @@ val lastLink = LinkTrail.shared?.lastDeepLink
 LinkTrail.shared?.onAttribution { attribution -> /* … */ }
 ```
 
-`LinkTrailOptions` also takes `logEnabled`, `logLevel`, `requestTimeoutMillis`, `retryPolicy`, and
-`linkDomains` (see [Which links the SDK claims](#which-links-the-sdk-claims)). (App Tracking Transparency / SKAdNetwork are iOS-only and have no Android
+`LinkTrailOptions` also takes `logEnabled`, `logLevel`, `requestTimeoutMillis`, `retryPolicy`,
+`linkDomains` (see [Which links the SDK claims](#which-links-the-sdk-claims)) and `autoTrackAppOpen`
+(below). (App Tracking Transparency / SKAdNetwork are iOS-only and have no Android
 equivalent.)
+
+### Automatic app opens (retention)
+
+Retention counts a user as back on a day when the SDK sent something that day. Users who come back
+by tapping the app icon, in an app that sends no event on launch, look churned. Opt in to report
+app opens:
+
+```kotlin
+LinkTrail.configure(context, "lt_live_…", LinkTrailOptions(autoTrackAppOpen = true))
+```
+
+The SDK then reports the cold start and each return to the foreground (rotation and moving between
+screens don't count), at most once per 15 minutes, only with tracking consent. It never delays the
+install or deep links, is never queued, and never calls `onError`. Off by default: no request, no
+lifecycle callbacks, nothing stored. Call `configure` in `Application.onCreate` so the cold start is
+counted.
 
 ## Deep-link setup
 
@@ -169,7 +187,7 @@ signing-certificate pitfalls, and the two caches involved.
 
 1. the scheme is `https` (`http` is accepted in debuggable builds only);
 2. the host (case, port and a trailing dot ignored; internationalised names compared in punycode) is
-   `linktrail.io` or a subdomain of it, or a `linkDomains` entry or a subdomain of it. A URL whose
+   `linktrail.io`, `lktr.cc` or a `linkDomains` entry, or a subdomain of any of them. A URL whose
    authority contains `\`, `%`, whitespace or a control character, has a bad port, or whose host
    isn't a valid host name, is never claimed;
 3. the path has a slug (`https://kick.linktrail.io/` alone is not a link).
@@ -177,7 +195,8 @@ signing-certificate pitfalls, and the two caches involved.
 Anything else, such as `mailto:`, `file:`, your own `myapp://settings` or an OAuth callback like
 `https://accounts.example.com/cb?code=…`, returns `false` (`handleDeepLinkAsync` throws
 `LinkTrailError.NotALinkTrailUrl`). No request is sent and `onError` is not called. An empty
-`linkDomains` (the default) means only `*.linktrail.io` links are claimed, **not** every link.
+`linkDomains` (the default) means only links on `linktrail.io`, `lktr.cc` and their
+subdomains are claimed, **not** every link.
 
 If your links use a **custom domain**, list it at configure, or its links won't be claimed:
 
@@ -187,6 +206,12 @@ LinkTrail.configure(context, "lt_live_…", LinkTrailOptions(linkDomains = listO
 
 Entries are normalised (`"https://Go.Example.com:443/x"` becomes `"go.example.com"`); empty or
 invalid ones are ignored with a warning. Order and duplicates don't matter.
+
+LinkTrail subdomains are on `linktrail.io` or `lktr.cc`, and both are built in. **Versions 0.1.0 and
+0.2.0** only have `linktrail.io`: for links on `lktr.cc`, add `lktr.cc` to `linkDomains`, or upgrade.
+On **0.0.x**, upgrade, and do not add `lktr.cc` alone: there a non-empty `linkDomains` claims only the
+hosts it names, so your `linktrail.io` links would stop being handled. On any version, the app must
+also list the host (`<label>.lktr.cc`) in its App Links intent filter.
 
 ## Example app
 
@@ -200,9 +225,6 @@ cd example && ./gradlew :app:installDebug
 
 Add your key to `example/local.properties` (`linktrail.apiKey=lt_live_…`) to run against the live
 backend; without one it routes the simulator's links locally. See [example/README.md](example/README.md).
-
-The end-to-end tests in [`e2e/`](e2e/) run Maestro against the **published** artifact from Maven
-Central, on every PR that touches them and nightly. See [e2e/README.md](e2e/README.md).
 
 ## Issues & feedback
 
